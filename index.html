@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>MX — Video Editor</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎬</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito+Sans:wght@400;600&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://res.cloudinary.com" crossorigin>
+<style>
+
+/* VARIABEL WARNA: --outline = halo teks (light=putih, dark=hitam) */
+
+:root{--bg:#ffffff;--fg:#000000;--grid:rgba(0,0,0,0.12);--spot:120px;--angle:0deg;--yellow:#FFD54F;--outline:#ffffff}
+[data-theme="dark"]{--bg:#000000;--fg:#ffffff;--grid:rgba(255,255,255,0.06);--outline:#000000}
+@media(min-width:768px){:root{--spot:140px}}
+
+
+/* RESET DASAR */
+
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{scroll-behavior:smooth}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:'Nunito Sans',system-ui,sans-serif;transition:background .3s ease,color .3s ease;overflow-x:hidden;position:relative}
+
+
+/* LOMPAT ANCHOR: mendarat pas di bawah header fixed, tidak ketutup */
+
+#top,#work,#contact{scroll-margin-top:64px}
+
+
+/* GRID BASE: garis lembut, warna diatur lewat --grid */
+
+.grid-bg{position:fixed;inset:0;z-index:-2;pointer-events:none;background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:20px 20px}
+
+
+/* GRID GLOW: light hitam pekat, dark pelangi berputar */
+
+.grid-glow{position:fixed;inset:0;z-index:-1;pointer-events:none;background:#000000;opacity:1;-webkit-mask-image:radial-gradient(circle var(--spot) at var(--x,50%) var(--y,50%),#000 0%,rgba(0,0,0,0.5) 55%,transparent 80%),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20'%3E%3Cpath d='M0.5 0v20M0 0.5h20' stroke='%23fff' stroke-width='1'/%3E%3C/svg%3E");-webkit-mask-size:auto,20px 20px;-webkit-mask-composite:source-in;mask-image:radial-gradient(circle var(--spot) at var(--x,50%) var(--y,50%),#000 0%,rgba(0,0,0,0.5) 55%,transparent 80%),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20'%3E%3Cpath d='M0.5 0v20M0 0.5h20' stroke='%23fff' stroke-width='1'/%3E%3C/svg%3E");mask-size:auto,20px 20px;mask-composite:intersect}
+[data-theme="dark"] .grid-glow{background:conic-gradient(from var(--angle) at var(--x,50%) var(--y,50%),#ff4444 0deg,#ffdd00 60deg,#44ff44 120deg,#00ffff 180deg,#4488ff 240deg,#ff44ff 300deg,#ff4444 360deg)}
+
+
+/* HEADER: nav-left (back «), brand tengah, nav-right (musik + tema) */
+
+header{position:fixed;top:0;left:0;right:0;height:60px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 max(16px,calc((100% - 1200px)/2));padding-top:env(safe-area-inset-top);background:color-mix(in srgb,var(--bg) 55%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);z-index:100;transition:background .3s ease}
+.nav-left{justify-self:start;display:flex;align-items:center;gap:10px}
+.nav-right{justify-self:end;display:flex;align-items:center;gap:18px}
+.brand{font-family:'Fredoka',sans-serif;font-weight:700;font-size:22px;color:var(--fg);text-decoration:none;letter-spacing:.5px}
+.btn{width:44px;height:44px;border:2px solid var(--fg);border-radius:50%;background:var(--bg);color:var(--fg);font-size:18px;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .15s ease,background .2s ease,color .2s ease;user-select:none;text-decoration:none}
+.btn:active{transform:scale(.9)}
+.btn.on{background:var(--fg);color:var(--bg)}
+
+/* tombol back «: HANYA muncul saat halaman projects aktif */
+.back-btn{display:none;font-size:15px;font-weight:700;letter-spacing:-1px}
+body.on-projects .back-btn{display:flex}
+
+
+/* FOOTER: mirror header, nempel di bawah, @ Mixe halo hitam(light)/putih(dark) */
+
+.footer{position:fixed;bottom:0;left:0;right:0;height:56px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--bg) 55%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--grid);z-index:90;padding-bottom:env(safe-area-inset-bottom);text-decoration:none;cursor:pointer}
+.footer span{font-family:'Fredoka',sans-serif;font-weight:600;font-size:14px;color:var(--bg);text-shadow:1px 1px 0 var(--fg),-1px 1px 0 var(--fg),1px -1px 0 var(--fg),-1px -1px 0 var(--fg)}
+
+
+/* ================================================================
+   HALAMAN VIRTUAL: page-main (utama) ↔ page-projects (Other Work)
+   Satu file, sudah ter-load sejak awal → aman offline, musik tak restart
+   ================================================================ */
+
+.page{display:none}
+body.on-projects #page-main{display:none}
+body.on-projects #page-projects{display:block;animation:fadeIn .35s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+
+
+/* HERO HP: dikurung max 1200px, semua item menyatu di tengah grup */
+
+main{padding-top:60px;min-height:100vh;position:relative;z-index:1}
+.hero{width:100%;max-width:1200px;margin:0 auto;min-height:calc(100vh - 60px);display:grid;grid-template-columns:1fr 1fr;grid-template-areas:"logo logo" "title title" "body body" "tour tour" "contact work";justify-items:center;align-content:center;align-items:center;gap:12px;padding:24px 20px 48px;text-align:center}
+.hero-logo{grid-area:logo;display:block;width:min(220px,34vh);height:min(220px,34vh);object-fit:contain;margin-bottom:20px}
+.hero-title{grid-area:title;font-family:'Fredoka',sans-serif;font-weight:600;font-size:clamp(16px,5.2vw,40px);line-height:1.2;white-space:nowrap;text-shadow:1px 1px 0 var(--outline),-1px 1px 0 var(--outline),1px -1px 0 var(--outline),-1px -1px 0 var(--outline)}
+.hero-body{grid-area:body;font-size:16px;line-height:1.65;opacity:.95;max-width:440px;margin-bottom:36px;text-shadow:1px 1px 0 var(--outline),-1px 1px 0 var(--outline),1px -1px 0 var(--outline),-1px -1px 0 var(--outline)}
+
+
+/* PILLS: Contact dan Work ATUR TERPISAH, height harus sama */
+
+#btnContact{grid-area:contact;font-family:'Fredoka',sans-serif;font-weight:600;font-size:18px;color:var(--bg);background:var(--fg);border:3px solid var(--fg);border-radius:999px;width:100%;max-width:210px;height:64px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;transition:transform .15s ease;margin-top:10px}
+#btnContact:active{transform:scale(.94)}
+#btnWork{grid-area:work;font-family:'Fredoka',sans-serif;font-weight:600;font-size:18px;color:var(--bg);background:var(--fg);border:3px solid var(--fg);border-radius:999px;width:100%;max-width:210px;height:64px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;transition:transform .15s ease;margin-top:10px}
+#btnWork:active{transform:scale(.94)}
+
+
+/* TOMBOL MY RESUME: slot kuning bekas tour, buka modal resume */
+
+.btn-resume{grid-area:tour;display:inline-flex;font-family:'Fredoka',sans-serif;font-weight:600;font-size:15px;line-height:1.25;color:#000;background:var(--yellow);border:3px solid var(--fg);border-radius:14px;box-shadow:4px 4px 0 var(--fg);padding:12px 28px;cursor:pointer;margin-top:10px;margin-bottom:36px;text-decoration:none;align-items:center;justify-content:center;gap:8px}
+.btn-resume:active{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--fg)}
+
+
+/* SECTION THE WORK: dasar (dipakai dua mode) */
+/* padding-bottom BESAR = jarak Show Less ke Get in touch (sesuai draf) */
+
+.work{width:100%;max-width:1200px;margin:0 auto;padding:280px 20px 360px;text-align:center}
+.work-title{font-family:'Fredoka',sans-serif;font-weight:700;font-size:clamp(26px,4vw,38px);margin-bottom:44px;text-shadow:1px 1px 0 var(--outline),-1px 1px 0 var(--outline),1px -1px 0 var(--outline),-1px -1px 0 var(--outline)}
+.tools{display:flex;justify-content:center;align-items:center;gap:64px;margin-bottom:70px;flex-wrap:wrap}
+.tool{display:flex;flex-direction:column;align-items:center;gap:10px}
+.tool-ic{height:64px;width:auto;object-fit:contain;display:block}
+.tool-name{font-family:'Fredoka',sans-serif;font-weight:600;font-size:14px;color:var(--fg);text-shadow:1px 1px 0 var(--outline),-1px 1px 0 var(--outline),1px -1px 0 var(--outline),-1px -1px 0 var(--outline);opacity:0;transform:translateY(6px);transition:opacity .2s ease,transform .2s ease;pointer-events:none}
+.tool:hover .tool-name{opacity:1;transform:translateY(0)}
+
+
+/* MODE HP: viewer disembunyikan, info teks muncul di bawah kartu saat .show */
+
+.feat{display:none}
+.work-grid{display:flex;flex-direction:column;align-items:center;gap:44px}
+.work-item{width:100%;max-width:min(480px,92vw);cursor:pointer}
+.work-thumb{position:relative;aspect-ratio:16/9;border-radius:18px;overflow:hidden;transition:transform .15s ease}
+.work-item:active .work-thumb{transform:scale(.97)}
+.work-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.work-info{max-height:0;opacity:0;overflow:hidden;transition:max-height .35s ease,opacity .35s ease,margin .35s ease;text-align:center}
+.work-item.show .work-info{max-height:260px;opacity:1;margin-top:16px}
+.work-info h3{font-family:'Fredoka',sans-serif;font-weight:700;font-size:18px;margin-bottom:8px;text-shadow:1px 1px 0 var(--outline),-1px 1px 0 var(--outline),1px -1px 0 var(--outline),-1px -1px 0 var(--outline)}
+.work-info p{font-size:15px;line-height:1.6;opacity:.85;max-width:520px;margin:0 auto;text-shadow:1px 1px 0 var(--outline),-1px 1px 0 var(--outline),1px -1px 0 var(--outline),-1px -1px 0 var(--outline)}
+
+
+/* KARTU VERTIKAL (shorts): rasio 9:16 */
+
+.work-item.ratio-916{max-width:min(260px,72vw)}
+.work-item.ratio-916 .work-thumb{aspect-ratio:9/16}
+
+
+/* CANVA LIVE: iframe dalam frame standar */
+
+.thumb-frame{position:absolute;inset:0;width:100%;height:100%;border:0;background:#ffffff;pointer-events:none}
+
+
+/* SHOW MORE: kartu tambahan tersembunyi, tombol tampil di semua layar */
+
+.work-extra{display:none}
+.work-grid.open .work-extra{display:block}
+.show-more{display:inline-flex;font-family:'Fredoka',sans-serif;font-weight:600;font-size:16px;color:var(--bg);background:var(--fg);border:3px solid var(--fg);border-radius:999px;padding:12px 34px;cursor:pointer;box-shadow:4px 4px 0 var(--fg);margin-top:44px;transition:transform .15s ease}
+.show-more:active{transform:scale(.95)}
+
+
+/* OTHER WORK: tombol pindah ke halaman virtual #projects, hanya muncul setelah Show More */
+
+.other-work{display:none;width:max-content;font-family:'Fredoka',sans-serif;font-weight:600;font-size:16px;color:var(--bg);background:var(--fg);border:3px solid var(--fg);border-radius:999px;padding:12px 34px;cursor:pointer;box-shadow:4px 4px 0 var(--fg);margin:20px auto 0;align-items:center;justify-content:center;gap:8px;transition:transform .15s ease;text-decoration:none}
+.other-work.vis{display:flex}
+.other-work:active{transform:scale(.95)}
+
+
+/* SECTION OTHER WORK: blank dulu, konten masuk ke .projects-grid nanti */
+
+.projects{width:100%;max-width:1200px;margin:0 auto;padding:280px 20px 200px;text-align:center}
+.projects-grid{display:flex;flex-direction:column;align-items:center;gap:44px}
+
+
+/* ================================================================
+   SECTION KONTAK — BLOK CSS SENDIRI, TERPISAH DARI ATURAN GLOBAL
+   padding-top BESAR = jarak Show Less ke Get in touch (sesuai draf)
+   chat rata tengah lurus, bubble tidak terpotong
+   ================================================================ */
+
+.contact{width:100%;max-width:1200px;margin:0 auto;padding:300px 20px 160px;text-align:center}
+.contact-title{font-family:'Fredoka',sans-serif;font-weight:700;font-size:clamp(26px,4vw,38px);margin-bottom:72px;text-shadow:1px 1px 0 var(--outline),-1px 1px 0 var(--outline),1px -1px 0 var(--outline),-1px -1px 0 var(--outline)}
+.chat{display:flex;justify-content:center;align-items:flex-start;gap:48px;max-width:880px;margin:0 auto}
+.chat-main{flex:1;max-width:620px;display:flex;flex-direction:column;gap:30px;text-align:left;min-width:0}
+.chat-row{display:flex;gap:16px;align-items:flex-start}
+
+/* avatar: gambar langsung, tanpa lingkaran & tanpa border */
+.chat-avatar{position:relative;flex:none;width:56px;cursor:pointer}
+.chat-avatar img{width:56px;height:56px;object-fit:contain;display:block}
+.dot{position:absolute;right:-4px;bottom:-4px;width:14px;height:14px;border-radius:50%;background:#23a55a;box-shadow:0 0 0 3px var(--bg)}
+
+.chat-name{font-family:'Fredoka',sans-serif;font-weight:600;font-size:15px;margin-bottom:6px;text-shadow:1px 1px 0 var(--outline),-1px 1px 0 var(--outline),1px -1px 0 var(--outline),-1px -1px 0 var(--outline)}
+.bubble{background:var(--bg);border:0px solid var(--fg);border-radius:16px;padding:14px 18px;font-size:15px;line-height:1.55;max-width:520px}
+.handle-bubble{display:flex;align-items:center;justify-content:space-between;gap:16px;flex:1;min-width:0}
+.handle-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;user-select:all}
+
+/* tombol copy: POLOS — tanpa border, tanpa outline, tanpa background */
+.copy-btn{flex:none;width:40px;height:40px;border:0;outline:none;background:transparent;color:var(--fg);font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform .15s ease}
+.copy-btn:active{transform:scale(.88)}
+.copy-btn.done{background:transparent;color:#23a55a}
+
+/* rail switcher: POLOS TOTAL — tanpa border, tanpa outline, tanpa box-shadow */
+.chat-rail{display:flex;flex-direction:column;gap:26px;flex:none}
+.rail-ic{position:relative;width:56px;height:56px;border-radius:16px;background:transparent;border:0;outline:none;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:6px;transition:transform .15s ease}
+.rail-ic img{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none;border:0;outline:none}
+.rail-ic:active{transform:scale(.9)}
+
+
+/* MODE PC: viewer STICKY di atas galeri */
+
+@media(min-width:768px){
+.hero{grid-template-columns:1fr auto 1fr;grid-template-areas:"contact logo work" "title title title" "body body body" "tour tour tour";gap:12px 40px}
+.hero-logo{width:min(360px,36vh);height:min(360px,36vh);margin-bottom:28px}
+.hero-title{font-size:clamp(20px,min(5.2vw,5vh),40px)}
+.hero-body{font-size:18px;margin-bottom:44px}
+.brand{font-size:min(40px,6vh)}
+#btnContact{font-size:20px;max-width:260px;height:min(76px,10vh);margin-top:0}
+#btnWork{font-size:20px;max-width:260px;height:min(76px,10vh);margin-top:0}
+.btn-resume{font-size:17px;padding:14px 34px;margin-top:14px;margin-bottom:0}
+.tool-ic{height:72px}
+.work-info{display:none}
+.feat{display:grid;grid-template-columns:minmax(280px,440px) 1fr;gap:36px;align-items:center;text-align:left;max-width:960px;margin:0 auto 64px;position:sticky;top:60px;z-index:5;background:var(--bg);padding:20px 0;border-radius:18px}
+.feat-stage{position:relative;width:100%;max-width:440px;aspect-ratio:16/9;border-radius:18px;overflow:hidden;background:transparent;cursor:pointer}
+.feat-img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;opacity:0;transition:opacity .45s ease;pointer-events:none}
+.feat-img.on{opacity:1}
+.feat-frame{position:absolute;inset:0;width:100%;height:100%;border:0;display:none;background:#ffffff;pointer-events:none}
+.feat-frame.on{display:block}
+.feat-text h3{font-family:'Fredoka',sans-serif;font-weight:700;font-size:18px;margin-bottom:8px;text-shadow:1px 1px 0 var(--outline),-1px 1px 0 var(--outline),1px -1px 0 var(--outline),-1px -1px 0 var(--outline)}
+.feat-text p{font-size:15px;line-height:1.6;opacity:.85;margin:0;text-shadow:1px 1px 0 var(--outline),-1px 1px 0 var(--outline),1px -1px 0 var(--outline),-1px -1px 0 var(--outline)}
+.work-grid{display:block;max-width:960px;margin:0 auto;column-count:3;column-gap:30px}
+.work-item{width:100%;max-width:none;margin:0 0 30px;break-inside:avoid}
+}
+
+
+/* HP: rail ikon pindah ke atas chat, horizontal, semua rata tengah */
+
+@media(max-width:767px){
+.chat{flex-direction:column;align-items:center;gap:32px}
+.chat-rail{flex-direction:row;order:-1}
+.chat-main{width:100%;max-width:520px}
+.chat-row{justify-content:center}
+.bubble{max-width:100%}
+}
+
+
+/* LIGHTBOX: ukuran diset JS */
+
+.lightbox{position:fixed;inset:0;z-index:200;display:none;align-items:center;justify-content:center;background:rgba(120,120,120,0.72);padding:20px;cursor:zoom-out}
+.lightbox.open{display:flex}
+.lb-box{aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:transparent;cursor:default}
+.lb-box iframe{width:100%;height:100%;border:0;display:block}
+
+
+/* ================================================================
+   MODAL RESUME: BAREBONE (tanpa pigura/sudut), gambar polos.
+   Zoom = scroll wheel (arah kursor) / pinch 2 jari.
+   Pan = klik-tahan geser / 1 jari.
+   Download = <a download> NATIVE (file PDF dari repo GitHub),
+   TANPA JavaScript — klik langsung unduh.
+   Tutup = klik latar luar / Esc.
+   ================================================================ */
+
+.resume-lb{position:fixed;inset:0;z-index:210;display:none;align-items:center;justify-content:center;background:rgba(120,120,120,0.72);cursor:zoom-out}
+.resume-lb.open{display:flex}
+.resume-panel{position:relative;width:min(920px,97vw);height:min(95vh,calc(min(920px,97vw)*1.4142));background:var(--bg);overflow:hidden;cursor:default;border:0}
+.resume-view{position:absolute;inset:0;overflow:hidden;cursor:grab;touch-action:none}
+.resume-view.dragging{cursor:grabbing}
+.resume-view img{position:absolute;top:0;left:0;width:100%;display:block;transform-origin:0 0;will-change:transform;user-select:none;-webkit-user-drag:none;pointer-events:none}
+
+/* tombol download: pill melayang pojok kanan atas (sekarang <a>, bukan <button>) */
+.resume-dl{position:absolute;top:10px;right:10px;z-index:2;display:inline-flex;align-items:center;font-family:'Fredoka',sans-serif;font-weight:600;font-size:12px;color:#000;background:var(--yellow);border:1.5px solid var(--fg);border-radius:999px;padding:8px 16px;cursor:pointer;white-space:nowrap;transition:transform .15s ease;box-shadow:0 2px 10px rgba(0,0,0,.25);text-decoration:none}
+.resume-dl:active{transform:scale(.94)}
+
+
+/* LAYAR SANGAT TINGGI / ZOOM OUT */
+
+@media(min-height:900px){
+.hero{align-content:start;padding-top:60px;padding-bottom:30px;min-height:auto}
+}
+
+</style>
+</head>
+<body data-theme="light">
+
+<div class="grid-bg" aria-hidden="true"></div>
+
+<div class="grid-glow" id="gridGlow" aria-hidden="true"></div>
+<!-- src musik diset oleh JS dari urutan TRACKS -->
+<audio id="bgMusic" preload="none"></audio>
+
+<header>
+<div class="nav-left">
+<a class="btn back-btn" id="backBtn" href="#" aria-label="Back to main">«</a>
+</div>
+<a class="brand" href="#">Mixe</a>
+<div class="nav-right">
+<button class="btn" id="musicBtn" aria-label="Mute/unmute music">♪</button>
+<button class="btn" id="themeBtn" aria-label="Toggle theme">◐</button>
+</div>
+</header>
+
+<main>
+
+<!-- ================================================================
+     HALAMAN UTAMA (hero + The Work + Contact)
+     ================================================================ -->
+<div id="page-main">
+
+<section class="hero" id="top">
+<img class="hero-logo" src="https://res.cloudinary.com/ymjncrtg/image/upload/w_720,q_auto/v1798394851/logo-circle-mx.png" alt="MX logo">
+<h1 class="hero-title">Video editor &amp; visual designer</h1>
+<p class="hero-body">I help creators, brands and anyone with a story to tell look sharp on screen.</p>
+<a class="btn-resume" id="resumeBtn" href="#">My Resume</a>
+<a class="pill" id="btnContact" href="#contact">Contact</a>
+<a class="pill" id="btnWork" href="#work">The Work</a>
+</section>
+
+<section class="work">
+<h2 class="work-title" id="work">The Work</h2>
+<div class="tools">
+<div class="tool"><img class="tool-ic" src="https://res.cloudinary.com/ymjncrtg/image/upload/w_200,q_auto/v1798394844/davinci_resolve.png" alt="DaVinci Resolve"><span class="tool-name">DaVinci Resolve</span></div>
+<div class="tool"><img class="tool-ic" src="https://res.cloudinary.com/ymjncrtg/image/upload/w_200,q_auto/v1798394842/canva.png" alt="Canva"><span class="tool-name">Canva</span></div>
+<div class="tool"><img class="tool-ic" src="https://res.cloudinary.com/ymjncrtg/image/upload/w_200,q_auto/v1798432454/affinity.png" alt="Affinity"><span class="tool-name">Affinity</span></div>
+</div>
+
+<div class="feat">
+<div class="feat-stage" id="featStage">
+<img class="feat-img on" id="featA" alt="">
+<img class="feat-img" id="featB" alt="">
+<iframe class="feat-frame" id="featFrame" src="" loading="lazy" allow="fullscreen" tabindex="-1"></iframe>
+</div>
+<div class="feat-text">
+<h3 id="featTitle"></h3>
+<p id="featDesc"></p>
+</div>
+</div>
+
+<!-- ================================================================
+     GALERI KONTEN — EDIT DI SINI SAJA
+   
+     CARA GANTI VIDEO LAMA DENGAN YANG BARU:
+     1. Buka video YouTube → lihat URL di browser
+     2. Ambil ID-nya saja (huruf/angka paling akhir):
+        - Video biasa : youtube.com/watch?v=XXXXXXXX  → XXXXXXXX
+        - Shorts      : youtube.com/shorts/XXXXXXXX   → XXXXXXXX
+     3. Ganti isi data-yt="XXXXXXXX"
+     4. Ganti juga data-title, data-desc, DAN teks di dalam
+        work-info (h3 + p) — keduanya harus sama!
+     5. Thumbnail OTOMATIS muncul (diambil dari YouTube),
+        tidak perlu upload gambar apa pun.
+   
+     VIDEO BIASA (landscape 16:9):
+     <article class="work-item" data-yt="ID">
+   
+     SHORTS (portrait 9:16) — butuh 3 tambahan:
+     class="ratio-916" + data-ratio="9/16"
+     <article class="work-item ratio-916" data-yt="ID" data-ratio="9/16">
+   
+     KANVA (desain live):
+     1. Buka desain Canva → Share → Embed code
+     2. Copy URL src="https://www.canva.com/design/XXXX/XXXX/view?embed"
+     3. Tempel di DUA tempat: data-embed="..." DAN src="..." di iframe
+     4. Kalau desain diganti di Canva, website ikut berubah (live)
+   
+     TAMPIL LANGSUNG / DI BALIK SHOW MORE:
+     - Tidak ada class work-extra → langsung tampil (slot utama)
+     - Ada class work-extra      → tersembunyi, muncul setelah Show More
+   
+     URUTAN: dibaca dari atas. 3 kartu pertama = yang tampil awal.
+     ================================================================ -->
+
+<div class="work-grid" id="workGrid">
+
+<!-- VIDEO 1 — YouTube biasa. ID: 9hPiS1gTjf8 -->
+<article class="work-item" data-yt="9hPiS1gTjf8" data-title="15 Strangers Edit My Video" data-desc="Eksperimen editing meme: 15 orang asing mengedit satu video yang sama, hasilnya kacau tapi lucu. Green screen, keyframe, dan timing komedi.">
+<div class="work-thumb"></div>
+<div class="work-info"><h3>15 Strangers Edit My Video</h3><p>Eksperimen editing meme: 15 orang asing mengedit satu video yang sama, hasilnya kacau tapi lucu. Green screen, keyframe, dan timing komedi.</p></div>
+</article>
+
+<!-- VIDEO 2 — YouTube biasa -->
+<article class="work-item" data-yt="08qlns-fS5o" data-title="Cells Explained, Wrongly" data-desc="Video edukasi biologi dengan color grading dramatis dan punch zoom cepat. Menjelaskan sel tapi setengahnya bercanda.">
+<div class="work-thumb"></div>
+<div class="work-info"><h3>Cells Explained, Wrongly</h3><p>Video edukasi biologi dengan color grading dramatis dan punch zoom cepat. Menjelaskan sel tapi setengahnya bercanda.</p></div>
+</article>
+
+<!-- VIDEO 3 — YouTube biasa -->
+<article class="work-item" data-yt="7hUD0bV8C9U" data-title="5 Days Minecraft Glow Up" data-desc="Transformasi skin Minecraft jadi cinematic: transisi swipe, glow effect, dan sound design yang bikin karakter biasa terasa epik.">
+<div class="work-thumb"></div>
+<div class="work-info"><h3>5 Days Minecraft Glow Up</h3><p>Transformasi skin Minecraft jadi cinematic: transisi swipe, glow effect, dan sound design yang bikin karakter biasa terasa epik.</p></div>
+</article>
+
+<!-- VIDEO 4 — work-extra = di balik Show More -->
+<article class="work-item work-extra" data-yt="zXqjFtwqBxg" data-title="Minecraft Tapi 1 Warna" data-desc="Eksperimen gameplay: dunia Minecraft disaring jadi satu warna. Color grading kreatif biar tetap kebaca, plus timing komedi tiap salah lihat blok.">
+<div class="work-thumb"></div>
+<div class="work-info"><h3>Minecraft Tapi 1 Warna</h3><p>Eksperimen gameplay: dunia Minecraft disaring jadi satu warna. Color grading kreatif biar tetap kebaca, plus timing komedi tiap salah lihat blok.</p></div>
+</article>
+
+<!-- SHORTS — rasio 9:16. ID: R85c3ST3pFQ (dari youtube.com/shorts/R85c3ST3pFQ) -->
+<article class="work-item work-extra ratio-916" data-yt="R85c3ST3pFQ" data-ratio="9/16" data-title="Satu Shot, Satu Tawa" data-desc="Short vertikal tempo cepat: hook di detik pertama, punchline di detik terakhir. Dibuat buat audience yang scroll tanpa henti.">
+<div class="work-thumb"></div>
+<div class="work-info"><h3>Satu Shot, Satu Tawa</h3><p>Short vertikal tempo cepat: hook di detik pertama, punchline di detik terakhir. Dibuat buat audience yang scroll tanpa henti.</p></div>
+</article>
+
+<!-- SHORTS — ID: jERjyooNgWk -->
+<article class="work-item work-extra ratio-916" data-yt="jERjyooNgWk" data-ratio="9/16" data-title="POV Edit Kilat" data-desc="Short POV dengan transisi whip dan sound design padat. Durasi 30 detik, diedit biar nahan viewer sampai habis.">
+<div class="work-thumb"></div>
+<div class="work-info"><h3>POV Edit Kilat</h3><p>Short POV dengan transisi whip dan sound design padat. Durasi 30 detik, diedit biar nahan viewer sampai habis.</p></div>
+</article>
+
+<!-- SHORTS — ID: fw9GpYd2mO4 -->
+<article class="work-item work-extra ratio-916" data-yt="fw9GpYd2mO4" data-ratio="9/16" data-title="Short Vertikal Baru" data-desc="Short terbaru: pacing cepat, transisi on-beat, dan color grade bold. Dibuat buat nahan viewer di tiga detik pertama.">
+<div class="work-thumb"></div>
+<div class="work-info"><h3>Short Vertikal Baru</h3><p>Short terbaru: pacing cepat, transisi on-beat, dan color grade bold. Dibuat buat nahan viewer di tiga detik pertama.</p></div>
+</article>
+
+<!-- CANVA — URL embed ada di DUA tempat (data-embed + src iframe) -->
+<article class="work-item work-extra" data-embed="https://www.canva.com/design/DAHeFzlSUIA/SM96U9RmGaZ99P3CjjIUAA/view?embed" data-title="Canva: draft portofolio desain" data-desc="Draf layout website ini, saya desain di Canva: struktur halaman, tipografi, dan arah visual. Klik dua kali buat lihat versi live-nya, bisa di-zoom dan di-scroll langsung.">
+<div class="work-thumb"><iframe class="thumb-frame" src="https://www.canva.com/design/DAHeFzlSUIA/SM96U9RmGaZ99P3CjjIUAA/view?embed" loading="lazy" allow="fullscreen" tabindex="-1"></iframe></div>
+<div class="work-info"><h3>Canva: draft portofolio desain</h3><p>Draf layout website ini, saya desain di Canva: struktur halaman, tipografi, dan arah visual. Klik dua kali buat lihat versi live-nya, bisa di-zoom dan di-scroll langsung.</p></div>
+</article>
+
+<!-- ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+     MAU TAMBAH KARTU BARU? Copy salah satu <article> di atas,
+     tempel sebelum </div> penutup work-grid, lalu ganti isinya.
+     ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++ -->
+
+</div>
+
+<button class="show-more" id="showMore">Show More</button>
+<a class="other-work" id="otherWork" href="#projects">Other Work</a>
+</section>
+
+<!-- SECTION KONTAK: chat ala Discord, rail kanan hover = ganti platform -->
+
+<section class="contact" id="contact">
+<h2 class="contact-title">Get in touch!</h2>
+<div class="chat">
+<div class="chat-main">
+<div class="chat-row">
+<div class="chat-avatar"><img src="https://res.cloudinary.com/ymjncrtg/image/upload/w_168,q_auto/v1798394851/logo-circle-mx.png" alt="Mixe"><span class="dot"></span></div>
+<div>
+<div class="chat-name">Mixe</div>
+<div class="bubble">Want to work together? DMs are open, replies within 24h.</div>
+</div>
+</div>
+<div class="chat-row">
+<div class="chat-avatar" id="handleAvatar"><img id="handleIc" src="https://res.cloudinary.com/ymjncrtg/image/upload/w_200,q_auto/v1798394847/ig-logo.png" alt=""></div>
+<div class="bubble handle-bubble">
+<span class="handle-text" id="handleText">@igxxxxx</span>
+<button class="copy-btn" id="copyBtn" aria-label="Copy">📋</button>
+</div>
+</div>
+</div>
+<div class="chat-rail">
+<button class="rail-ic" data-platform="gmail" aria-label="Gmail"><img src="https://res.cloudinary.com/ymjncrtg/image/upload/w_200,q_auto/v1798394847/Gmail.png" alt="Gmail"></button>
+<button class="rail-ic active" data-platform="ig" aria-label="Instagram"><img src="https://res.cloudinary.com/ymjncrtg/image/upload/w_200,q_auto/v1798394847/ig-logo.png" alt="Instagram"></button>
+<button class="rail-ic" data-platform="github" aria-label="GitHub"><img src="https://res.cloudinary.com/ymjncrtg/image/upload/w_200,q_auto/v1798394842/github.png" alt="GitHub"></button>
+</div>
+</div>
+</section>
+
+</div><!-- /#page-main -->
+
+
+<!-- ================================================================
+     HALAMAN VIRTUAL "OTHER WORK" — masih KOSONG, siap diisi.
+     Nanti kartu proyek masuk ke .projects-grid, cara editnya sama
+     persis seperti work-grid di atas (data-yt / data-embed).
+     ================================================================ -->
+<div id="page-projects" class="page">
+<section class="projects" id="projects">
+<h2 class="work-title">Other Work</h2>
+<div class="projects-grid" id="projectsGrid">
+<!-- TODO: konten proyek masuk di sini -->
+</div>
+</section>
+</div>
+
+</main>
+
+<a href="#top" class="footer"><span>@ Mixe</span></a>
+
+<div class="lightbox" id="lightbox" aria-hidden="true">
+<div class="lb-box" id="lbBox">
+<iframe id="lbFrame" src="" title="Content viewer" allow="autoplay; fullscreen; picture-in-picture; encrypted-media; clipboard-write" allowfullscreen></iframe>
+</div>
+</div>
+
+
+<!-- ════════════════════════════════════════════════════════════════
+     ██ MODAL RESUME — DUA BAGIAN TERPISAH, JANGAN TERTUKAR ██
+     ════════════════════════════════════════════════════════════════
+   
+     ┌────────────────────────────────────────────────────────────┐
+     │ [1] IMAGE PREVIEW  (yang tampil di layar saat modal dibuka)│
+     ├────────────────────────────────────────────────────────────┤
+     │ Sumber : Cloudinary (link jauh, resource "image")          │
+     │ Letak  : <img id="resumeImg" src="...">                    │
+     │ Cara ganti kalau CV diperbarui:                            │
+     │   a. Export PDF baru dari Canva                            │
+     │   b. Upload PNG halaman-nya ke Cloudinary (folder          │
+     │      "portfoliotest") → klik asset → Copy URL              │
+     │   c. Tempel URL baru ke src di bawah (ganti yang lama)     │
+     │ Catatan: zoom/pan tetap jalan tanpa perlu ubah apa pun     │
+     └────────────────────────────────────────────────────────────┘
+   
+     ┌────────────────────────────────────────────────────────────┐
+     │ [2] DOWNLOAD PDF  (file yang terunduh saat tombol diklik)  │
+     ├────────────────────────────────────────────────────────────┤
+     │ Sumber : GitHub REPO — file lokal, BUKAN Cloudinary        │
+     │ Letak  : <a href="Michael-Purnomo-cv-eng.pdf" download>    │
+     │          di bawah (pill kuning pojok kanan atas modal)     │
+     │ Kenapa di repo?                                            │
+     │   - Cloudinary menolak fl_attachment untuk resource image  │
+     │     (error 401) → tidak bisa paksa download 1 klik         │
+     │   - File di repo = same-origin → atribut "download"        │
+     │     browser langsung jalan, 1 klik, tanpa JavaScript       │
+     │   - PDF cuma ~61 KB, repo tetap ringan                     │
+     │ Cara ganti kalau CV diperbarui:                            │
+     │   a. Download PDF baru dari Canva                          │
+     │   b. Rename file baru → "Michael-Purnomo-cv-eng.pdf"       │
+     │      (NAMA HARUS PERSIS sama dengan href, huruf besar/     │
+     │       kecil juga harus sama — GitHub case-sensitive!)      │
+     │   c. Replace file lama di folder portofolio-web            │
+     │   d. git add Michael-Purnomo-cv-eng.pdf                    │
+     │      git commit -m "update resume pdf"                     │
+     │      git push                                              │
+     │   → selesai, tombol download otomatis serve file baru      │
+     └────────────────────────────────────────────────────────────┘
+     ════════════════════════════════════════════════════════════════ -->
+<div class="resume-lb" id="resumeLB" aria-hidden="true">
+<div class="resume-panel" id="resumePanel">
+
+<!-- ── [1] IMAGE PREVIEW ── ganti URL src kalau CV berubah ── -->
+<div class="resume-view" id="resumeView">
+<img id="resumeImg" src="https://res.cloudinary.com/ymjncrtg/image/upload/w_1600,q_auto/v1798468516/Michael-Purnomo-cv-eng1.png" alt="Resume Michael Purnomo" draggable="false">
+</div>
+
+<!-- ── [2] DOWNLOAD PDF ── ganti nama file di href kalau berubah ── -->
+<a class="resume-dl" href="Michael-Purnomo-cv-eng.pdf" download="Michael-Purnomo-CV.pdf">Download PDF</a>
+
+</div>
+</div>
+
+
+<script>
+
+/* ================================================================
+   DAFTAR ASET — SATU TEMPAT BUAT GANTI URL
+   
+   GAMBAR (Cloudinary, semua dengan transformasi ukuran + q_auto):
+   logo-circle-mx : .../image/upload/w_720,q_auto/v1798394851/logo-circle-mx.png
+   logo-circle-mx (avatar): .../image/upload/w_168,q_auto/v1798394851/logo-circle-mx.png
+   ig-logo        : .../image/upload/w_200,q_auto/v1798394847/ig-logo.png
+   Gmail          : .../image/upload/w_200,q_auto/v1798394847/Gmail.png
+   davinci_resolve: .../image/upload/w_200,q_auto/v1798394844/davinci_resolve.png
+   github         : .../image/upload/w_200,q_auto/v1798394842/github.png
+   canva          : .../image/upload/w_200,q_auto/v1798394842/canva.png
+   affinity       : .../image/upload/w_200,q_auto/v1798432454/affinity.png
+   resume (PNG)   : .../image/upload/w_1600,q_auto/v1798468516/Michael-Purnomo-cv-eng1.png
+   
+   RESUME PDF: TIDAK ADA DI SINI — file PDF diambil dari repo
+   GitHub (Michael-Purnomo-cv-eng.pdf, satu folder dengan
+   index.html). Lihat komentar besar di blok modal resume.
+   
+   MUSIK (6 track, URUTAN TETAP 1→6, habis diulang dari awal):
+   1. midnight_margin        : v1798394836
+   2. the_lamp_stays_on      : v1798432453
+   3. polished_angles        : v1798432452
+   4. streetlights_at_two    : v1798432453
+   5. the_slow_turn_of_light : v1798433832
+   6. midnight_window_view   : v1798433829
+   ================================================================ */
+
+const TRACKS=[
+{name:'Midnight Margin',       url:'https://res.cloudinary.com/ymjncrtg/video/upload/v1798394836/midnight_margin.mp3'},
+{name:'The Lamp Stays On',     url:'https://res.cloudinary.com/ymjncrtg/video/upload/v1798432453/the_lamp_stays_on.mp3'},
+{name:'Polished Angles',       url:'https://res.cloudinary.com/ymjncrtg/video/upload/v1798432452/polished_angles.mp3'},
+{name:'Streetlights at Two',   url:'https://res.cloudinary.com/ymjncrtg/video/upload/v1798432453/streetlights_at_two.mp3'},
+{name:'The Slow Turn of Light',url:'https://res.cloudinary.com/ymjncrtg/video/upload/v1798433832/the_slow_turn_of_light.mp3'},
+{name:'Midnight Window View',  url:'https://res.cloudinary.com/ymjncrtg/video/upload/v1798433829/midnight_window_view.mp3'}
+];
+
+
+// DARK / LIGHT MODE
+
+const themeBtn=document.getElementById('themeBtn');
+const savedTheme=localStorage.getItem('mx-theme')||'light';
+document.body.dataset.theme=savedTheme;
+themeBtn.addEventListener('click',()=>{
+const next=document.body.dataset.theme==='light'?'dark':'light';
+document.body.dataset.theme=next;
+localStorage.setItem('mx-theme',next);
+});
+
+
+// GLOW
+
+const glow=document.getElementById('gridGlow');
+let tx=window.innerWidth/2,ty=window.innerHeight/2;
+let cx=tx,cy=ty;
+const EASE=0.06;
+const SPEED=360/20;
+let angle=0;
+let lastTime=performance.now();
+function animate(now){
+const dt=(now-lastTime)/1000;
+lastTime=now;
+cx+=(tx-cx)*EASE;
+cy+=(ty-cy)*EASE;
+angle=(angle+SPEED*dt)%360;
+glow.style.setProperty('--x',cx+'px');
+glow.style.setProperty('--y',cy+'px');
+glow.style.setProperty('--angle',angle+'deg');
+requestAnimationFrame(animate);
+}
+animate(performance.now());
+document.addEventListener('mousemove',e=>{tx=e.clientX;ty=e.clientY;});
+document.addEventListener('touchmove',e=>{
+if(e.touches.length>0){
+const t=e.touches[0];
+tx=t.clientX;ty=t.clientY;
+}
+},{passive:true});
+document.addEventListener('touchstart',e=>{
+if(e.touches.length>0){
+const t=e.touches[0];
+tx=t.clientX;ty=t.clientY;
+}
+},{passive:true});
+
+
+// ===== MUSIK: tombol ♪ = mute/unmute, lagu BERJALAN TERUS 1→6→1→... =====
+
+const musicBtn=document.getElementById('musicBtn');
+const audio=document.getElementById('bgMusic');
+const VOLUME=0.3;
+audio.volume=VOLUME;
+let started=false;
+let muted=true;
+let trackIdx=0;
+
+function setTrack(){
+ audio.src=TRACKS[trackIdx].url;
+}
+function advance(){
+ trackIdx=(trackIdx+1)%TRACKS.length;
+ setTrack();
+ if(!muted)audio.play();
+}
+setTrack();
+
+musicBtn.addEventListener('click',()=>{
+ if(!started){
+  started=true;
+  muted=false;
+  audio.volume=VOLUME;
+  audio.play();
+  musicBtn.classList.add('on');
+  musicBtn.textContent='♫';
+  musicBtn.setAttribute('aria-label','Mute music');
+ }else if(muted){
+  muted=false;
+  audio.volume=VOLUME;
+  audio.play();
+  musicBtn.classList.add('on');
+  musicBtn.textContent='♫';
+  musicBtn.setAttribute('aria-label','Mute music');
+ }else{
+  muted=true;
+  audio.pause();
+  musicBtn.classList.remove('on');
+  musicBtn.textContent='♪';
+  musicBtn.setAttribute('aria-label','Unmute music');
+ }
+});
+audio.addEventListener('ended',advance);
+
+
+// ================================================================
+// MODAL RESUME — HANYA MENGURUS [1] IMAGE PREVIEW (zoom + pan)
+//
+// ⚠️ DOWNLOAD PDF TIDAK DIURUS JS LAGI.
+//   Tombol download = <a href="Michael-Purnomo-cv-eng.pdf" download>
+//   — browser handle sendiri (native, 1 klik, tanpa kode).
+//   Kalau mau ganti file PDF → lihat komentar besar di blok
+//   modal HTML, bagian [2].
+// ================================================================
+
+const resumeBtn=document.getElementById('resumeBtn');
+const resumeLB=document.getElementById('resumeLB');
+const resumePanel=document.getElementById('resumePanel');
+const resumeView=document.getElementById('resumeView');
+const resumeImg=document.getElementById('resumeImg');
+const ZMIN=1, ZMAX=8;
+let z=1, ptx=0, pty=0;
+
+function applyView(){
+ resumeImg.style.transform='translate('+ptx+'px,'+pty+'px) scale('+z+')';
+}
+function clampPan(){
+ const cw=resumeView.clientWidth, ch=resumeView.clientHeight;
+ const w=resumeView.clientWidth*z, h=resumeImg.offsetHeight*z;
+ const minTx=Math.min(0,cw-w), maxTx=Math.max(0,cw-w);
+ const minTy=Math.min(0,ch-h), maxTy=Math.max(0,ch-h);
+ ptx=Math.max(minTx,Math.min(maxTx,ptx));
+ pty=Math.max(minTy,Math.min(maxTy,pty));
+}
+function zoomAt(px,py,nz){
+ nz=Math.max(ZMIN,Math.min(ZMAX,nz));
+ const k=nz/z;
+ ptx=px-(px-ptx)*k;
+ pty=py-(py-pty)*k;
+ z=nz;
+ clampPan();
+ applyView();
+}
+function resetView(){
+ z=1; ptx=0; pty=0;
+ applyView();
+}
+
+// --- MOUSE: scroll wheel = zoom ke arah kursor ---
+resumeView.addEventListener('wheel',e=>{
+ e.preventDefault();
+ const r=resumeView.getBoundingClientRect();
+ zoomAt(e.clientX-r.left, e.clientY-r.top, z*(e.deltaY<0?1.15:1/1.15));
+},{passive:false});
+
+// --- MOUSE: klik-tahan = geser ---
+let dragging=false, lx=0, ly=0;
+resumeView.addEventListener('mousedown',e=>{
+ if(e.button!==0) return;
+ dragging=true;
+ lx=e.clientX; ly=e.clientY;
+ resumeView.classList.add('dragging');
+});
+window.addEventListener('mousemove',e=>{
+ if(!dragging) return;
+ ptx+=e.clientX-lx; pty+=e.clientY-ly;
+ lx=e.clientX; ly=e.clientY;
+ clampPan(); applyView();
+});
+window.addEventListener('mouseup',()=>{
+ dragging=false;
+ resumeView.classList.remove('dragging');
+});
+
+// --- TOUCH: 1 jari geser, 2 jari pinch zoom + geser ---
+let tMode=null, t0x=0, t0y=0, tx0=0, ty0=0, d0=0, z0=1, mx0=0, my0=0;
+function touchDist(e){
+ const a=e.touches[0], b=e.touches[1];
+ return Math.hypot(a.clientX-b.clientX, a.clientY-b.clientY);
+}
+resumeView.addEventListener('touchstart',e=>{
+ if(e.touches.length===1){
+  tMode='pan';
+  t0x=e.touches[0].clientX; t0y=e.touches[0].clientY;
+  tx0=ptx; ty0=pty;
+ }else if(e.touches.length>=2){
+  tMode='pinch';
+  const a=e.touches[0], b=e.touches[1];
+  d0=touchDist(e); z0=z; tx0=ptx; ty0=pty;
+  const r=resumeView.getBoundingClientRect();
+  mx0=(a.clientX+b.clientX)/2-r.left;
+  my0=(a.clientY+b.clientY)/2-r.top;
+ }
+},{passive:true});
+resumeView.addEventListener('touchmove',e=>{
+ e.preventDefault();
+ if(tMode==='pan'&&e.touches.length===1){
+  ptx=tx0+(e.touches[0].clientX-t0x);
+  pty=ty0+(e.touches[0].clientY-t0y);
+  clampPan(); applyView();
+ }else if(tMode==='pinch'&&e.touches.length>=2){
+  const a=e.touches[0], b=e.touches[1];
+  const r=resumeView.getBoundingClientRect();
+  const mx=(a.clientX+b.clientX)/2-r.left;
+  const my=(a.clientY+b.clientY)/2-r.top;
+  const nz=Math.max(ZMIN,Math.min(ZMAX,z0*touchDist(e)/d0));
+  const k=nz/z0;
+  ptx=mx-(mx0-tx0)*k;
+  pty=my-(my0-ty0)*k;
+  z=nz;
+  clampPan(); applyView();
+ }
+},{passive:false});
+resumeView.addEventListener('touchend',e=>{
+ if(e.touches.length===1){
+  tMode='pan';
+  t0x=e.touches[0].clientX; t0y=e.touches[0].clientY;
+  tx0=ptx; ty0=pty;
+ }else if(e.touches.length===0){
+  tMode=null;
+ }
+});
+
+// --- buka / tutup ---
+function openResume(){
+ resumeLB.classList.add('open');
+ document.body.style.overflow='hidden';
+ resetView();
+}
+function closeResume(){
+ resumeLB.classList.remove('open');
+ document.body.style.overflow='';
+}
+resumeBtn.addEventListener('click',e=>{
+ e.preventDefault();
+ openResume();
+});
+resumeLB.addEventListener('click',e=>{
+ if(!resumePanel.contains(e.target)) closeResume();
+});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&resumeLB.classList.contains('open')) closeResume();
+});
+
+
+// THUMBNAIL YOUTUBE (kartu canva pakai iframe live, tidak butuh img)
+
+function setThumb(img,id,ratio){
+const list=ratio==='9/16'
+?['oardefault.jpg','maxresdefault.jpg','hqdefault.jpg']
+:['maxresdefault.jpg','hqdefault.jpg'];
+let i=0;
+img.onerror=()=>{
+i++;
+if(i<list.length)img.src='https://img.youtube.com/vi/'+id+'/'+list[i];
+};
+img.src='https://img.youtube.com/vi/'+id+'/'+list[0];
+}
+document.querySelectorAll('.work-item').forEach(item=>{
+if(!item.dataset.yt)return;
+const img=document.createElement('img');
+img.alt='';
+setThumb(img,item.dataset.yt,item.dataset.ratio);
+item.querySelector('.work-thumb').prepend(img);
+});
+
+
+// VIEWER: stage 16:9 stabil, gambar portrait tampil utuh (contain), Canva = iframe live
+
+const featStage=document.getElementById('featStage');
+const featA=document.getElementById('featA');
+const featB=document.getElementById('featB');
+const featFrame=document.getElementById('featFrame');
+const featTitle=document.getElementById('featTitle');
+const featDesc=document.getElementById('featDesc');
+let featOn=featA,featOff=featB;
+let currentKey='',currentItem=null;
+function showFeat(item){
+const key=item.dataset.yt||item.dataset.embed;
+if(key===currentKey&&featTitle.textContent)return;
+currentKey=key;currentItem=item;
+featTitle.textContent=item.dataset.title||'';
+featDesc.textContent=item.dataset.desc||'';
+if(item.dataset.embed){
+featFrame.src=item.dataset.embed;
+featFrame.classList.add('on');
+featOn.classList.remove('on');
+featOff.classList.remove('on');
+}else{
+featFrame.classList.remove('on');
+featFrame.src='';
+setThumb(featOff,item.dataset.yt,item.dataset.ratio);
+requestAnimationFrame(()=>{
+featOff.classList.add('on');
+featOn.classList.remove('on');
+const t=featOn;featOn=featOff;featOff=t;
+});
+}
+}
+const firstItem=document.querySelector('.work-item');
+if(firstItem){
+const fid=firstItem.dataset.yt;
+if(fid)setThumb(featA,fid,firstItem.dataset.ratio);
+currentKey=fid;currentItem=firstItem;
+featTitle.textContent=firstItem.dataset.title||'';
+featDesc.textContent=firstItem.dataset.desc||'';
+}
+
+
+// CEK MODE layar (pakai lebar window, tahan saat elemen tersembunyi)
+
+function isMobile(){
+return window.innerWidth<768;
+}
+
+
+// INTERAKSI THE WORK: hover = preview (PC), 1x = info (HP), 2x = buka lightbox
+
+let lastTapTime=0,lastTapItem=null;
+document.querySelectorAll('.work-item').forEach(item=>{
+item.addEventListener('mouseenter',()=>{
+if(!isMobile())showFeat(item);
+});
+item.addEventListener('click',e=>{
+e.preventDefault();
+const now=Date.now();
+if(now-lastTapTime<250&&lastTapItem===item){
+lastTapTime=0;lastTapItem=null;
+openLB(item.dataset.yt,item.dataset.embed);
+return;
+}
+lastTapTime=now;lastTapItem=item;
+showFeat(item);
+if(isMobile()){
+document.querySelectorAll('.work-item').forEach(i=>{if(i!==item)i.classList.remove('show')});
+item.classList.toggle('show');
+}
+});
+});
+document.getElementById('featStage').addEventListener('click',()=>{
+if(currentItem)openLB(currentItem.dataset.yt,currentItem.dataset.embed);
+});
+
+
+// SHOW MORE / SHOW LESS: aktif di HP DAN PC
+
+const showMore=document.getElementById('showMore');
+const workGrid=document.getElementById('workGrid');
+const otherWork=document.getElementById('otherWork');
+showMore.addEventListener('click',()=>{
+const open=workGrid.classList.toggle('open');
+showMore.textContent=open?'Show Less':'Show More';
+otherWork.classList.toggle('vis',open);
+});
+
+
+// ================================================================
+// HALAMAN VIRTUAL: Other Work (tetap di file yang sama,
+// sudah ter-load sejak awal → aman offline, musik tak restart)
+// ================================================================
+
+const backBtn=document.getElementById('backBtn');
+const brand=document.querySelector('.brand');
+const footer=document.querySelector('.footer');
+let savedScroll=0;
+
+function goProjects(){
+savedScroll=window.scrollY;
+document.body.classList.add('on-projects');
+window.scrollTo(0,0);
+history.pushState('projects','',location.pathname+'#projects');
+}
+function goMain(){
+document.body.classList.remove('on-projects');
+window.scrollTo(0,savedScroll);
+history.pushState('main','',location.pathname);
+}
+otherWork.addEventListener('click',e=>{
+e.preventDefault();
+goProjects();
+});
+backBtn.addEventListener('click',e=>{
+e.preventDefault();
+goMain();
+});
+brand.addEventListener('click',e=>{
+if(document.body.classList.contains('on-projects')){
+e.preventDefault();
+goMain();
+}
+});
+footer.addEventListener('click',e=>{
+if(document.body.classList.contains('on-projects')){
+e.preventDefault();
+goMain();
+window.scrollTo(0,0);
+}
+});
+// tombol back/forward browser
+window.addEventListener('popstate',()=>{
+const on=location.hash==='#projects';
+document.body.classList.toggle('on-projects',on);
+window.scrollTo(0,0);
+});
+// kalau dibuka langsung dengan #projects
+if(location.hash==='#projects'){
+document.body.classList.add('on-projects');
+window.scrollTo(0,0);
+}
+
+
+// LIGHTBOX DINAMIS
+
+const lightbox=document.getElementById('lightbox');
+const lbFrame=document.getElementById('lbFrame');
+const lbBox=document.getElementById('lbBox');
+let vidRatio=16/9;
+function fitLB(){
+const maxW=window.innerWidth*0.92;
+const maxH=window.innerHeight*0.8;
+let w=maxW;
+let h=w/vidRatio;
+if(h>maxH){h=maxH;w=h*vidRatio;}
+lbBox.style.width=Math.round(w)+'px';
+lbBox.style.height=Math.round(h)+'px';
+}
+function openLB(id,embed){
+lightbox.classList.add('open');
+document.body.style.overflow='hidden';
+if(embed){
+vidRatio=16/9;
+lbFrame.src=embed;
+fitLB();
+}else{
+vidRatio=16/9;
+lbFrame.src='https://www.youtube.com/embed/'+id+'?rel=0&modestbranding=1&autoplay=1';
+fitLB();
+fetch('https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v='+id+'&format=json')
+.then(r=>r.json())
+.then(d=>{
+if(d.width&&d.height){vidRatio=d.width/d.height;fitLB();}
+})
+.catch(()=>{});
+}
+}
+function closeLB(){
+lbFrame.src='';
+lightbox.classList.remove('open');
+document.body.style.overflow='';
+lbBox.style.width='';
+lbBox.style.height='';
+}
+lightbox.addEventListener('click',e=>{
+if(e.target===lightbox)closeLB();
+});
+document.addEventListener('keydown',e=>{
+if(e.key==='Escape'&&lightbox.classList.contains('open'))closeLB();
+});
+window.addEventListener('resize',()=>{
+if(lightbox.classList.contains('open'))fitLB();
+});
+
+
+// ===== KONTAK: rail hover = ganti platform, 2x = buka sosmed, copy handle =====
+
+const platforms={
+gmail:{ic:'https://res.cloudinary.com/ymjncrtg/image/upload/w_200,q_auto/v1798394847/Gmail.png',handle:'zzzz@gmail.com',link:null},
+ig:{ic:'https://res.cloudinary.com/ymjncrtg/image/upload/w_200,q_auto/v1798394847/ig-logo.png',handle:'@igxxxxx',link:'https://www.instagram.com/igxxxxx'},
+github:{ic:'https://res.cloudinary.com/ymjncrtg/image/upload/w_200,q_auto/v1798394842/github.png',handle:'mistrpython-collab',link:'https://github.com/mistrpython-collab'}
+};
+let currentPlatform='ig';
+const handleIc=document.getElementById('handleIc');
+const handleText=document.getElementById('handleText');
+const handleAvatar=document.getElementById('handleAvatar');
+const copyBtn=document.getElementById('copyBtn');
+
+function setPlatform(key){
+currentPlatform=key;
+const p=platforms[key];
+handleIc.src=p.ic;
+handleText.textContent=p.handle;
+}
+function copyHandle(){
+const p=platforms[currentPlatform];
+const done=()=>{
+copyBtn.textContent='✓';
+copyBtn.classList.add('done');
+setTimeout(()=>{copyBtn.textContent='📋';copyBtn.classList.remove('done');},1200);
+};
+if(navigator.clipboard&&navigator.clipboard.writeText){
+navigator.clipboard.writeText(p.handle).then(done).catch(()=>{fallbackCopy(p.handle);done();});
+}else{
+fallbackCopy(p.handle);done();
+}
+}
+function fallbackCopy(text){
+const ta=document.createElement('textarea');
+ta.value=text;
+ta.style.position='fixed';ta.style.opacity='0';
+document.body.appendChild(ta);
+ta.select();
+try{document.execCommand('copy');}catch(e){}
+document.body.removeChild(ta);
+}
+function openPlatform(key){
+const p=platforms[key];
+if(p.link)window.open(p.link,'_blank','noopener');
+}
+
+// rail: hover (PC) = ganti, 1x = ganti (HP), 2x cepat = buka sosmed (gmail: copy)
+let lastRailTime=0,lastRailBtn=null;
+document.querySelectorAll('.rail-ic').forEach(btn=>{
+btn.addEventListener('mouseenter',()=>{
+if(!isMobile())setPlatform(btn.dataset.platform);
+});
+btn.addEventListener('click',()=>{
+const key=btn.dataset.platform;
+const now=Date.now();
+if(now-lastRailTime<250&&lastRailBtn===btn){
+lastRailTime=0;lastRailBtn=null;
+if(platforms[key].link)openPlatform(key);
+else copyHandle();
+return;
+}
+lastRailTime=now;lastRailBtn=btn;
+setPlatform(key);
+});
+});
+
+// handle bubble: klik teks / tombol = copy
+copyBtn.addEventListener('click',e=>{e.stopPropagation();copyHandle();});
+handleText.addEventListener('click',e=>{e.stopPropagation();copyHandle();});
+
+// avatar handle: 2x cepat = buka sosmed platform aktif
+let lastAvatarTime=0;
+handleAvatar.addEventListener('click',()=>{
+const now=Date.now();
+if(now-lastAvatarTime<250){
+lastAvatarTime=0;
+openPlatform(currentPlatform);
+return;
+}
+lastAvatarTime=now;
+});
+
+</script>
+</body>
+</html>
