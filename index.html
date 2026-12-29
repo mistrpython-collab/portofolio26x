@@ -414,6 +414,7 @@ main{padding-top:60px;min-height:100vh;position:relative;z-index:1}
 </section>
 
 <!-- SECTION KONTAK: chat ala Discord, rail kanan hover = ganti platform -->
+<!-- CATATAN: Instagram DIHAPUS — tinggal Gmail + GitHub -->
 
 <section class="contact" id="contact">
 <h2 class="contact-title">Get in touch!</h2>
@@ -427,16 +428,16 @@ main{padding-top:60px;min-height:100vh;position:relative;z-index:1}
 </div>
 </div>
 <div class="chat-row">
-<div class="chat-avatar" id="handleAvatar"><img id="handleIc" src="https://res.cloudinary.com/ymjncrtg/image/upload/w_200,q_auto/v1798394847/ig-logo.png" alt=""></div>
+<!-- default handle = GitHub (bukan IG lagi) -->
+<div class="chat-avatar" id="handleAvatar"><img id="handleIc" src="https://res.cloudinary.com/ymjncrtg/image/upload/w_200,q_auto/v1798394842/github.png" alt=""></div>
 <div class="bubble handle-bubble">
-<span class="handle-text" id="handleText">@igxxxxx</span>
+<span class="handle-text" id="handleText">mistrpython-collab</span>
 <button class="copy-btn" id="copyBtn" aria-label="Copy">📋</button>
 </div>
 </div>
 </div>
 <div class="chat-rail">
-<button class="rail-ic" data-platform="gmail" aria-label="Gmail"><img src="https://res.cloudinary.com/ymjncrtg/image/upload/w_200,q_auto/v1798394847/Gmail.png" alt="Gmail"></button>
-<button class="rail-ic active" data-platform="ig" aria-label="Instagram"><img src="https://res.cloudinary.com/ymjncrtg/image/upload/w_200,q_auto/v1798394847/ig-logo.png" alt="Instagram"></button>
+<button class="rail-ic active" data-platform="gmail" aria-label="Gmail"><img src="https://res.cloudinary.com/ymjncrtg/image/upload/w_200,q_auto/v1798394847/Gmail.png" alt="Gmail"></button>
 <button class="rail-ic" data-platform="github" aria-label="GitHub"><img src="https://res.cloudinary.com/ymjncrtg/image/upload/w_200,q_auto/v1798394842/github.png" alt="GitHub"></button>
 </div>
 </div>
@@ -534,13 +535,13 @@ main{padding-top:60px;min-height:100vh;position:relative;z-index:1}
    GAMBAR (Cloudinary, semua dengan transformasi ukuran + q_auto):
    logo-circle-mx : .../image/upload/w_720,q_auto/v1798394851/logo-circle-mx.png
    logo-circle-mx (avatar): .../image/upload/w_168,q_auto/v1798394851/logo-circle-mx.png
-   ig-logo        : .../image/upload/w_200,q_auto/v1798394847/ig-logo.png
    Gmail          : .../image/upload/w_200,q_auto/v1798394847/Gmail.png
    davinci_resolve: .../image/upload/w_200,q_auto/v1798394844/davinci_resolve.png
    github         : .../image/upload/w_200,q_auto/v1798394842/github.png
    canva          : .../image/upload/w_200,q_auto/v1798394842/canva.png
    affinity       : .../image/upload/w_200,q_auto/v1798432454/affinity.png
-   resume (PNG)   : .../image/upload/w_1600,q_auto/v1798468516/Michael-Purnomo-cv-eng1.png
+   resume (PNG)   : .../image/upload/v1798524736/Michael-Purnomo-cv-engx.png
+   (ig-logo sudah TIDAK dipakai — Instagram dihapus dari kontak)
    
    RESUME PDF: TIDAK ADA DI SINI — file PDF diambil dari repo
    GitHub (Michael-Purnomo-cv-eng.pdf, satu folder dengan
@@ -1019,13 +1020,14 @@ if(lightbox.classList.contains('open'))fitLB();
 
 
 // ===== KONTAK: rail hover = ganti platform, 2x = buka sosmed, copy handle =====
+// Instagram DIHAPUS — tinggal Gmail (copy) + GitHub (buka repo)
 
 const platforms={
 gmail:{ic:'https://res.cloudinary.com/ymjncrtg/image/upload/w_200,q_auto/v1798394847/Gmail.png',handle:'michaelpurnomo72@gmail.com',link:null},
-//ig:{ic:'https://res.cloudinary.com/ymjncrtg/image/upload/w_200,q_auto/v1798394847/ig-logo.png',handle:'@igxxxxx',link:'https://www.instagram.com/igxxxxx'},
 github:{ic:'https://res.cloudinary.com/ymjncrtg/image/upload/w_200,q_auto/v1798394842/github.png',handle:'mistrpython-collab',link:'https://github.com/mistrpython-collab'}
 };
-let currentPlatform='ig';
+// default = github (harus ada di objek platforms, kalau 'ig' akan error)
+let currentPlatform='github';
 const handleIc=document.getElementById('handleIc');
 const handleText=document.getElementById('handleText');
 const handleAvatar=document.getElementById('handleAvatar');
